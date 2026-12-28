@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>听打 ピンインタイピング</title>
+<meta name="claude:search" content="中国語のリスニングとピンイン入力を練習するタイピングゲーム。発音を聞き、漢字と日本語の意味を見ながらピンインを打つ。声調入力モード、苦手復習、自作単語の追加に対応。">
+<style>
+:root{--bg:#f6f3ee;--card:#fff;--ink:#22201d;--sub:#77716a;--line:#e3ddd4;--accent:#c0392b;--on:#fff;--ok:#1e8a5a;--ng:#d63a2f}
+@media (prefers-color-scheme:dark){:root{--bg:#171614;--card:#22201e;--ink:#eee9e2;--sub:#a29b92;--line:#3a3631;--accent:#e05a4b;--on:#fff;--ok:#4cc38a;--ng:#ff6b5e}}
+:root[data-theme="light"]{--bg:#f6f3ee;--card:#fff;--ink:#22201d;--sub:#77716a;--line:#e3ddd4;--accent:#c0392b;--on:#fff;--ok:#1e8a5a;--ng:#d63a2f}
+:root[data-theme="dark"]{--bg:#171614;--card:#22201e;--ink:#eee9e2;--sub:#a29b92;--line:#3a3631;--accent:#e05a4b;--on:#fff;--ok:#4cc38a;--ng:#ff6b5e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"Yu Gothic UI","Hiragino Sans",sans-serif;line-height:1.6}
+main{max-width:720px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:0 0 8px}
+p{margin:4px 0}.sub{color:var(--sub);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:16px}
+button,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:16px}
+.opts label{display:block;font-size:13px;color:var(--sub)}.opts select{width:100%}
+textarea{width:100%;min-height:90px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+[hidden]{display:none!important}
+.stage{text-align:center}
+.top{display:flex;justify-content:space-between;color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums}
+.hanzi{font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;font-size:clamp(40px,11vw,72px);margin:20px 0 0;line-height:1.3}
+.mean{color:var(--sub);min-height:1.6em}
+.marked{font-size:20px;min-height:1.6em;color:var(--accent)}
+.slots{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;margin:18px 0;font-family:Consolas,Menlo,monospace;font-size:32px}
+.syl{display:flex;gap:2px}
+.ch{min-width:.65em;text-align:center;border-bottom:3px solid var(--line);color:var(--sub)}
+.ch.done{color:var(--ok);border-color:var(--ok)}
+.ch.cur{border-color:var(--accent)}
+.ch.bad{color:var(--ng);border-color:var(--ng)}
+.ch.shown{color:var(--ng)}
+#touch{opacity:.6;width:100%;font:inherit;text-align:center;padding:8px;background:var(--bg);color:var(--ink);border:1px dashed var(--line);border-radius:10px;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;margin-top:8px}td{border-bottom:1px solid var(--line);padding:6px 4px}
+.nums{display:flex;gap:28px;justify-content:center;margin:12px 0;font-variant-numeric:tabular-nums}
+.nums b{display:block;font-size:28px}
+.warn{color:var(--ng);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>听打 — ピンインタイピング</h1>
+<p class="sub">中国語の発音を聞いて、ピンインで打つ練習です。</p>
+
+<section id="menu">
+  <div class="card">
+    <h2>カテゴリ</h2>
+    <div class="row" id="cats"></div>
+    <div class="opts">
+      <label>声調<select id="tone"><option value="off">打たない（nihao）</option><option value="on">数字で打つ（ni3hao3）</option></select></label>
+      <label>漢字<select id="hanzi"><option value="show">最初から表示</option><option value="after">打ち終わったら表示（聞き取り）</option></select></label>
+      <label>ピンインのヒント<select id="hint"><option value="show">表示する</option><option value="miss">2回ミスしたら表示</option><option value="none">表示しない</option></select></label>
+      <label>日本語の意味<select id="meaning"><option value="show">表示する</option><option value="after">打ち終わったら表示</option></select></label>
+      <label>読み上げ速度<select id="rate"><option value="0.6">ゆっくり</option><option value="0.85" selected>ふつう</option><option value="1.1">はやい</option></select></label>
+      <label>問題数<select id="count"><option>5</option><option selected>10</option><option>20</option><option value="999">全部</option></select></label>
+    </div>
+    <label class="sub" style="display:block;margin-top:12px">音声<select id="voice" style="width:100%"></select></label>
+    <p class="warn" id="novoice" hidden>中国語の音声が見つかりません。Microsoft Edge か Google Chrome で開くか、Windows の「設定 → 時刻と言語 → 音声認識」で中国語（簡体字、中国）の音声を追加してください。</p>
+    <div class="row" style="margin-top:16px">
+      <button class="primary" id="start">練習を始める</button>
+      <button id="test">音声テスト</button>
+    </div>
+  </div>
+  <details class="card">
+    <summary>自分の単語を追加する</summary>
+    <p class="sub">1行に1語：<b>漢字, ピンイン, 意味</b>。声調は数字で、音節はスペースで区切ります。ü は v、軽声は数字なし。<br>例： 朋友, peng2 you, 友達</p>
+    <textarea id="custom" aria-label="自分の単語" placeholder="朋友, peng2 you, 友達"></textarea>
+    <p class="sub" id="customInfo"></p>
+  </details>
+</section>
+
+<section id="game" class="card stage" hidden>
+  <div class="top"><span id="progress"></span><span id="misses"></span></div>
+  <div class="hanzi" id="qh" lang="zh-CN"></div>
+  <div class="mean" id="qm"></div>
+  <div class="marked" id="qp"></div>
+  <div class="slots" id="slots" aria-live="polite"></div>
+  <input id="touch" hidden autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="ここをタップして入力" aria-label="ピンイン入力">
+  <div class="row" style="justify-content:center">
+    <button id="replay">🔊 もう一度 <span class="sub">Space</span></button>
+    <button id="slow">🐢 ゆっくり <span class="sub">Shift+Space</span></button>
+    <button id="reveal">答えを見る <span class="sub">Tab</span></button>
+    <button id="quit">やめる <span class="sub">Esc</span></button>
+  </div>
+  <p class="sub">日本語入力がオンでもそのまま打てます。ü は v キーです。</p>
+</section>
+
+<section id="result" class="card stage" hidden>
+  <h2>結果</h2>
+  <div class="nums">
+    <div><b id="rAcc"></b>正確率</div>
+    <div><b id="rKpm"></b>打/分</div>
+    <div><b id="rTime"></b>秒</div>
+  </div>
+  <div id="rWeak"></div>
+  <div class="row" style="justify-content:center;margin-top:16px">
+    <button class="primary" id="again">もう一回</button>
+    <button id="review">間違えた語だけ復習</button>
+    <button id="back">メニューへ</button>
+  </div>
+</section>
+</main>
+
+<script>
+const DATA = {
+"あいさつ": `你好,ni3 hao3,こんにちは
+您好,nin2 hao3,こんにちは（丁寧）
+早上好,zao3 shang hao3,おはようございます
+晚上好,wan3 shang hao3,こんばんは
+晚安,wan3 an1,おやすみなさい
+再见,zai4 jian4,さようなら
+明天见,ming2 tian1 jian4,また明日
+谢谢,xie4 xie,ありがとう
+不客气,bu4 ke4 qi,どういたしまして
+对不起,dui4 bu qi3,ごめんなさい
+没关系,mei2 guan1 xi,大丈夫です
+请问,qing3 wen4,お尋ねします
+好久不见,hao3 jiu3 bu4 jian4,お久しぶりです`,
+"数字・時間": `一,yi1,1
+二,er4,2
+三,san1,3
+四,si4,4
+五,wu3,5
+六,liu4,6
+七,qi1,7
+八,ba1,8
+九,jiu3,9
+十,shi2,10
+一百,yi1 bai3,100
+今天,jin1 tian1,今日
+明天,ming2 tian1,明日
+昨天,zuo2 tian1,昨日
+现在,xian4 zai4,今
+上午,shang4 wu3,午前
+下午,xia4 wu3,午後
+星期一,xing1 qi1 yi1,月曜日
+几点,ji3 dian3,何時`,
+"基本単語": `我,wo3,私
+你,ni3,あなた
+他,ta1,彼
+我们,wo3 men,私たち
+老师,lao3 shi1,先生
+学生,xue2 sheng,学生
+朋友,peng2 you,友達
+家,jia1,家
+学校,xue2 xiao4,学校
+公司,gong1 si1,会社
+电脑,dian4 nao3,パソコン
+手机,shou3 ji1,携帯電話
+工作,gong1 zuo4,仕事
+学习,xue2 xi2,勉強する
+喜欢,xi3 huan,好き
+知道,zhi1 dao4,知っている
+可以,ke3 yi3,〜してもよい
+漂亮,piao4 liang,きれい
+高兴,gao1 xing4,うれしい
+女儿,nv3 er2,娘
+旅行,lv3 xing2,旅行`,
+"食べ物": `米饭,mi3 fan4,ご飯
+面条,mian4 tiao2,麺
+饺子,jiao3 zi,餃子
+包子,bao1 zi,肉まん
+鸡蛋,ji1 dan4,卵
+牛肉,niu2 rou4,牛肉
+猪肉,zhu1 rou4,豚肉
+蔬菜,shu1 cai4,野菜
+水果,shui3 guo3,果物
+苹果,ping2 guo3,りんご
+茶,cha2,お茶
+咖啡,ka1 fei1,コーヒー
+啤酒,pi2 jiu3,ビール
+好吃,hao3 chi1,おいしい
+菜单,cai4 dan1,メニュー
+买单,mai3 dan1,お会計`,
+"旅行": `机场,ji1 chang3,空港
+车站,che1 zhan4,駅
+地铁,di4 tie3,地下鉄
+出租车,chu1 zu1 che1,タクシー
+酒店,jiu3 dian4,ホテル
+护照,hu4 zhao4,パスポート
+机票,ji1 piao4,航空券
+洗手间,xi3 shou3 jian1,お手洗い
+银行,yin2 hang2,銀行
+医院,yi1 yuan4,病院
+左边,zuo3 bian,左側
+右边,you4 bian,右側
+多少钱,duo1 shao3 qian2,いくらですか
+在哪里,zai4 na3 li,どこですか`,
+"会話フレーズ": `你叫什么名字,ni3 jiao4 shen2 me ming2 zi,お名前は何ですか
+我是日本人,wo3 shi4 ri4 ben3 ren2,私は日本人です
+很高兴认识你,hen3 gao1 xing4 ren4 shi ni3,お会いできてうれしいです
+我听不懂,wo3 ting1 bu dong3,聞いて分かりません
+请再说一遍,qing3 zai4 shuo1 yi1 bian4,もう一度言ってください
+请说慢一点,qing3 shuo1 man4 yi1 dian3,ゆっくり話してください
+这个多少钱,zhe4 ge duo1 shao3 qian2,これはいくらですか
+我想去北京,wo3 xiang3 qu4 bei3 jing1,北京に行きたいです
+今天天气很好,jin1 tian1 tian1 qi4 hen3 hao3,今日はいい天気です
+我在学习汉语,wo3 zai4 xue2 xi2 han4 yu3,中国語を勉強しています`
+};
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v ?? d }catch{ return d } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
+};
+
+function parse(text){
+  const words = [], bad = [];
+  for (const line of text.split(/\n/)) {
+    if (!line.trim()) continue;
+    const [h, p, ...m] = line.split(/[,，、\t]/).map(s => s.trim());
+    const syl = (p || "").toLowerCase().replace(/ü|u:/g, "v").split(/\s+/);
+    if (h && p && syl.every(s => /^[a-z]+[0-5]?$/.test(s)))
+      words.push({h, m: m.join("、"), s: syl.map(s => ({l: s.replace(/\d/, ""), t: +(s.match(/\d/)?.[0] || 0) % 5}))});
+    else bad.push(line);
+  }
+  return {words, bad};
+}
+
+function mark({l, t}){
+  const u = l.replace(/v/g, "ü");
+  if (!t) return u;
+  let i = u.search(/[ae]/);
+  if (i < 0) i = u.indexOf("ou");
+  if (i < 0) for (let k = u.length - 1; k >= 0; k--) if ("iouü".includes(u[k])) { i = k; break }
+  if (i < 0) return u;
+  const tones = {a:"āáǎà", e:"ēéěè", i:"īíǐì", o:"ōóǒò", u:"ūúǔù", "ü":"ǖǘǚǜ"};
+  return u.slice(0, i) + tones[u[i]][t-1] + u.slice(i+1);
+}
+
+/* メニュー */
+let selected = store.get("tingda-cats", ["あいさつ"]);
+const customWords = () => parse($("custom").value).words;
+const allCats = () => [...Object.keys(DATA), "自分の単語", "苦手"];
+function wordsOf(cat){
+  if (cat === "自分の単語") return customWords();
+  if (cat === "苦手") {
+    const weak = store.get("tingda-weak", {});
+    const every = [...Object.values(DATA).flatMap(t => parse(t).words), ...customWords()];
+    return [...new Map(every.filter(w => weak[w.h]).map(w => [w.h, w])).values()];
+  }
+  return parse(DATA[cat]).words;
+}
+function drawCats(){
+  $("cats").replaceChildren(...allCats().map(c => {
+    const n = wordsOf(c).length, b = document.createElement("button");
+    b.textContent = `${c} (${n})`;
+    b.disabled = !n;
+    b.style.opacity = n ? 1 : .45;
+    b.setAttribute("aria-pressed", selected.includes(c));
+    b.onclick = () => {
+      selected = selected.includes(c) ? selected.filter(x => x !== c) : [...selected, c];
+      store.set("tingda-cats", selected); drawCats();
+    };
+    return b;
+  }));
+  const {words, bad} = parse($("custom").value);
+  $("customInfo").textContent = `${words.length}語を読み込みました。` + (bad.length ? ` 読めない行: ${bad.join(" / ")}` : "") + " このブラウザに保存されます。";
+  $("start").disabled = !selected.some(c => wordsOf(c).length);
+}
+const settings = ["tone","hanzi","hint","meaning","rate","count"];
+const saved = store.get("tingda-settings", {});
+for (const id of settings) {
+  if (saved[id]) $(id).value = saved[id];
+  $(id).onchange = () => store.set("tingda-settings", Object.fromEntries(settings.map(i => [i, $(i).value])));
+}
+$("custom").value = store.get("tingda-custom", "");
+$("custom").oninput = () => { store.set("tingda-custom", $("custom").value); drawCats() };
+
+/* 音声 */
+const synth = window.speechSynthesis;
+let voices = [];
+function loadVoices(){
+  if (!synth) { $("novoice").hidden = false; return }
+  voices = synth.getVoices().filter(v => /^zh[-_](CN|Hans)|^cmn/i.test(v.lang));
+  if (!voices.length) voices = synth.getVoices().filter(v => /^zh[-_]TW/i.test(v.lang));
+  voices.sort((a, b) => /natural|google/i.test(b.name) - /natural|google/i.test(a.name));
+  const want = store.get("tingda-voice", "");
+  $("voice").replaceChildren(...voices.map(v => new Option(v.name, v.name, false, v.name === want)));
+  $("novoice").hidden = voices.length > 0;
+}
+loadVoices();
+if (synth) synth.onvoiceschanged = loadVoices;
+setTimeout(loadVoices, 1500);
+$("voice").onchange = () => store.set("tingda-voice", $("voice").value);
+function speak(text, slow){
+  if (!synth) return;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const v = voices.find(x => x.name === $("voice").value);
+  if (v) u.voice = v;
+  u.lang = v?.lang || "zh-CN";
+  u.rate = +$("rate").value * (slow ? .6 : 1);
+  synth.speak(u);
+}
+$("test").onclick = () => speak("你好，我们一起学习汉语吧。");
+
+/* ゲーム */
+let G = null, nextTimer = 0;
+const touch = matchMedia("(pointer: coarse)").matches;
+function show(id){ for (const s of ["menu","game","result"]) $(s).hidden = s !== id }
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]] } return a };
+
+function begin(list){
+  if (!list.length) return;
+  G = {list, i: 0, hit: 0, miss: 0, ms: 0, weak: new Map()};
+  show("game");
+  $("touch").hidden = !touch;
+  question();
+}
+function fromMenu(){
+  const pool = new Map(selected.flatMap(wordsOf).map(w => [w.h, w]));
+  begin(shuffle([...pool.values()]).slice(0, +$("count").value));
+}
+function question(){
+  const w = G.list[G.i], tones = $("tone").value === "on";
+  const keys = [];
+  w.s.forEach((s, n) => {
+    for (const c of s.l) keys.push({c, n});
+    if (tones) keys.push({c: String(s.t || 5), n, opt: !s.t, tone: true});
+  });
+  Object.assign(G, {w, keys, pos: 0, wrong: 0, revealed: false, done: false, t0: 0});
+  draw();
+  if (touch) $("touch").focus();
+  speak(w.h);
+}
+function draw(bad){
+  const {w, keys, pos, done, revealed, wrong} = G;
+  const hint = $("hint").value;
+  const open = done || revealed || hint === "show" || (hint === "miss" && wrong >= 2);
+  $("progress").textContent = `${G.i + 1} / ${G.list.length}`;
+  $("misses").textContent = `ミス ${G.miss}`;
+  $("qh").textContent = done || revealed || $("hanzi").value === "show" ? w.h : "？".repeat([...w.h].length);
+  $("qm").textContent = done || revealed || $("meaning").value === "show" ? w.m : "";
+  $("qp").textContent = open ? w.s.map(mark).join(" ") : "";
+  const groups = w.s.map(() => Object.assign(document.createElement("div"), {className: "syl"}));
+  keys.forEach((k, i) => {
+    const e = document.createElement("span");
+    e.className = "ch" + (i < pos ? " done" : i === pos ? (bad ? " cur bad" : " cur") : revealed ? " shown" : "");
+    const ch = k.c === "v" ? "ü" : k.c;
+    e.textContent = i < pos || open ? (k.opt ? "·" : ch) : "\u00a0";
+    groups[k.n].append(e);
+  });
+  $("slots").replaceChildren(...groups);
+}
+function press(c){
+  if (!G || G.done || $("game").hidden) return;
+  if (!G.t0) G.t0 = performance.now();
+  let k = G.keys[G.pos];
+  if (k.opt && c !== "5" && c !== "0") { G.pos++; k = G.keys[G.pos] }
+  if (k && (c === k.c || (k.opt && c === "0"))) { G.pos++; G.hit++; }
+  else if (k) { G.miss++; G.wrong++; G.weak.set(G.w.h, G.w); return draw(true) }
+  while (G.keys[G.pos]?.opt && G.pos === G.keys.length - 1) G.pos++;
+  if (G.pos >= G.keys.length) finishWord(); else draw();
+}
+function finishWord(){
+  G.done = true;
+  G.ms += performance.now() - G.t0;
+  const weak = store.get("tingda-weak", {});
+  if (G.weak.has(G.w.h)) weak[G.w.h] = 2;
+  else if (weak[G.w.h] && !--weak[G.w.h]) delete weak[G.w.h];
+  store.set("tingda-weak", weak);
+  draw();
+  speak(G.w.h);
+  nextTimer = setTimeout(() => { if (++G.i < G.list.length) question(); else results() }, 1500 + [...G.w.h].length * 220);
+}
+function reveal(){
+  if (!G || G.done) return;
+  G.revealed = true; G.weak.set(G.w.h, G.w); draw(); speak(G.w.h);
+}
+function results(){
+  show("result");
+  synth?.cancel();
+  const total = G.hit + G.miss;
+  $("rAcc").textContent = (total ? Math.round(G.hit / total * 100) : 0) + "%";
+  $("rKpm").textContent = G.ms ? Math.round(G.hit / (G.ms / 60000)) : 0;
+  $("rTime").textContent = Math.round(G.ms / 1000);
+  const list = [...G.weak.values()];
+  $("review").hidden = !list.length;
+  if (!list.length) return $("rWeak").replaceChildren(Object.assign(document.createElement("p"), {textContent: "ノーミスです。太棒了！"}));
+  const t = document.createElement("table");
+  for (const w of list) {
+    const tr = t.insertRow();
+    for (const v of [w.h, w.s.map(mark).join(" "), w.m]) tr.insertCell().textContent = v;
+    const b = document.createElement("button");
+    b.textContent = "🔊"; b.setAttribute("aria-label", w.h + " を再生"); b.onclick = () => speak(w.h);
+    tr.insertCell().append(b);
+  }
+  $("rWeak").replaceChildren(t);
+}
+function menu(){ clearTimeout(nextTimer); synth?.cancel(); G = null; show("menu"); drawCats() }
+
+addEventListener("keydown", e => {
+  if ($("game").hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) speak(G.w.h, e.shiftKey); return }
+  if (e.code === "Tab") { e.preventDefault(); return reveal() }
+  if (e.key === "Escape") return menu();
+  if (touch && e.target === $("touch")) return;
+  let c = /^[a-z0-9]$/i.test(e.key) ? e.key.toLowerCase()
+        : /^Key[A-Z]$/.test(e.code) ? e.code[3].toLowerCase()
+        : /^(Digit|Numpad)\d$/.test(e.code) ? e.code.slice(-1)
+        : e.key === "ü" ? "v" : "";
+  if (c && !e.repeat) { e.preventDefault(); press(c) }
+});
+$("touch").oninput = e => {
+  for (const c of e.target.value.toLowerCase().replace(/ü/g, "v")) if (/[a-z0-9]/.test(c)) press(c);
+  e.target.value = "";
+};
+// ボタンはフォーカスを残さない（Space が二重に効かないように）
+$("game").addEventListener("mousedown", e => { if (e.target.closest("button")) e.preventDefault() });
+$("replay").onclick = () => speak(G.w.h);
+$("slow").onclick = () => speak(G.w.h, true);
+$("reveal").onclick = reveal;
+$("quit").onclick = menu;
+$("start").onclick = e => { e.target.blur(); fromMenu() };
+$("again").onclick = e => { e.target.blur(); fromMenu() };
+$("review").onclick = e => { e.target.blur(); begin(shuffle([...G.weak.values()])) };
+$("back").onclick = menu;
+drawCats();
+</script>
+</body>
+</html>
